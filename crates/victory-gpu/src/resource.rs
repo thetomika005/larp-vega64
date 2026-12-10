@@ -4166,6 +4166,7 @@ pub(crate) fn texture_at(address: u64, desc: &[u32; 14]) -> Option<This> {
     // them each got a resource and a host copy of their own, on a card
     // that fills at world entry. They are not part of what a texture is.
     // `VICTORY_PLACED_FILLER=1`: kept in the key, as before.
+    #[cfg(feature = "diagnostics")]
     let raw = *desc;
     let key = placed_texture_key(desc);
     let desc = &key;
