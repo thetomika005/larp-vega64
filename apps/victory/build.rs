@@ -130,8 +130,8 @@ fn compile_shader_replacements() {
     failures.sort_by_key(|(index, _)| *index);
     assert!(
         failures.is_empty(),
-        "shader replacement compilation failed:\\n{}",
-        failures.into_iter().map(|(_, error)| error).collect::<Vec<_>>().join("\\n")
+        "shader replacement compilation failed:\n{}",
+        failures.into_iter().map(|(_, error)| error).collect::<Vec<_>>().join("\n")
     );
 }
 
@@ -169,7 +169,7 @@ fn compile_one(
         .map_err(|e| format!("failed to run {}: {e}", dxc.display()))?;
     if !out.status.success() {
         return Err(format!(
-            "dxc failed on {}:\\n{}\\n{}",
+            "dxc failed on {}:\n{}\n{}",
             src.display(),
             String::from_utf8_lossy(&out.stdout),
             String::from_utf8_lossy(&out.stderr)
