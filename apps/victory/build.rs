@@ -25,6 +25,7 @@ fn compile_shader_replacements() {
         .join("replace");
     println!("cargo:rerun-if-changed={}", src_dir.display());
     println!("cargo:rerun-if-env-changed=DXC");
+    println!("cargo:rerun-if-env-changed=VICTORY_DXC_JOBS");
     if !src_dir.is_dir() {
         return;
     }
@@ -69,6 +70,7 @@ fn compile_shader_replacements() {
         .join("shader-replace");
     std::fs::create_dir_all(&target_dir).expect("create target shader-replace directory");
 
+    let mut jobs = Vec::new();
     for src in hlsl_files {
         let name = src.file_name().and_then(|n| n.to_str()).unwrap_or_default();
         let Some(stem) = name.strip_suffix(".hlsl") else {
@@ -95,38 +97,96 @@ fn compile_shader_replacements() {
         {
             continue;
         }
-        let mut cmd = Command::new(&dxc);
-        cmd.args([
-            "-T",
-            target,
-            "-E",
-            "main",
-            "-HV",
-            "2021",
-            "-O3",
-            "-Qstrip_debug",
-            "-Qstrip_reflect",
-            "-I",
-        ])
-        .arg(&src_dir);
-        if !has_dxil_dll {
-            cmd.arg("-Vd");
-        }
-        let out = cmd
-            .arg("-Fo")
-            .arg(&dst)
-            .arg(&src)
-            .output()
-            .unwrap_or_else(|e| panic!("failed to run {}: {e}", dxc.display()));
-        if !out.status.success() {
-            panic!(
-                "dxc failed on {}:\n{}\n{}",
-                src.display(),
-                String::from_utf8_lossy(&out.stdout),
-                String::from_utf8_lossy(&out.stderr)
-            );
-        }
+        jobs.push((src, dst, target));
     }
+
+    if jobs.is_empty() {
+        return;
+    }
+
+    // Largest sources first: avoid leaving the longest DXC jobs until the end.
+    jobs.sort_by_key(|(src, _, _)| {
+        std::cmp::Reverse(std::fs::metadata(src).map_or(0, |m| m.len()))
+    });
+    let workers = parallel_jobs().min(jobs.len());
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let failures = std::sync::Mutex::new(Vec::new());
+
+    std::thread::scope(|scope| {
+        for _ in 0..workers {
+            scope.spawn(|| loop {
+                let index = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some((src, dst, target)) = jobs.get(index) else {
+                    break;
+                };
+                if let Err(error) = compile_one(&dxc, &src_dir, src, dst, target, has_dxil_dll) {
+                    failures.lock().unwrap_or_else(|e| e.into_inner()).push((index, error));
+                }
+            });
+        }
+    });
+
+    let mut failures = failures.into_inner().unwrap_or_else(|e| e.into_inner());
+    failures.sort_by_key(|(index, _)| *index);
+    assert!(
+        failures.is_empty(),
+        "shader replacement compilation failed:\\n{}",
+        failures.into_iter().map(|(_, error)| error).collect::<Vec<_>>().join("\\n")
+    );
+}
+
+/// Compiles one replacement shader. Each worker owns its process and output file.
+fn compile_one(
+    dxc: &Path,
+    src_dir: &Path,
+    src: &Path,
+    dst: &Path,
+    target: &str,
+    has_dxil_dll: bool,
+) -> Result<(), String> {
+    let mut cmd = Command::new(dxc);
+    cmd.args([
+        "-T",
+        target,
+        "-E",
+        "main",
+        "-HV",
+        "2021",
+        "-O3",
+        "-Qstrip_debug",
+        "-Qstrip_reflect",
+        "-I",
+    ])
+    .arg(src_dir);
+    if !has_dxil_dll {
+        cmd.arg("-Vd");
+    }
+    let out = cmd
+        .arg("-Fo")
+        .arg(dst)
+        .arg(src)
+        .output()
+        .map_err(|e| format!("failed to run {}: {e}", dxc.display()))?;
+    if !out.status.success() {
+        return Err(format!(
+            "dxc failed on {}:\\n{}\\n{}",
+            src.display(),
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        ));
+    }
+    Ok(())
+}
+
+/// Bounds build-time DXC memory use. Four workers is the default ceiling;
+/// override with VICTORY_DXC_JOBS when a machine has known headroom.
+fn parallel_jobs() -> usize {
+    if let Ok(value) = std::env::var("VICTORY_DXC_JOBS")
+        && let Ok(count) = value.trim().parse::<usize>()
+    {
+        return count.clamp(1, 16);
+    }
+    std::thread::available_parallelism().map_or(2, |n| n.get().min(4))
 }
 
 fn find_dxc() -> Option<PathBuf> {
