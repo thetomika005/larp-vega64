@@ -1112,7 +1112,7 @@ fn slow_limit() -> usize {
         if std::env::var_os("VICTORY_PIPELINE_SLOW").is_some_and(|v| v == "0") {
             usize::MAX
         } else {
-            (worker_count(asked_workers(), std::thread::available_parallelism().map_or(2, |n| n.get())) / 4).max(1)
+            (worker_count(asked_workers(), std::thread::available_parallelism().map_or(2, |n| n.get()), total_ram_gib()) / 4).max(1)
         }
     })
 }
@@ -1274,12 +1274,47 @@ fn next(screens_only: bool) -> (Arc<Pending>, bool) {
 }
 
 /// How many workers make pipelines: `asked` (`VICTORY_PIPELINE_WORKERS`, 1 to
-/// 64), else two thirds of the logical processors, 2 to 16. They run below the
-/// title's own threads, and a cold cache queues hundreds at once.
-fn worker_count(asked: Option<usize>, processors: usize) -> usize {
+/// 64), else three quarters of the logical processors, capped by physical RAM.
+/// Concurrent D3D12 driver compiles can each use hundreds of MiB; a CPU-only
+/// count can exhaust memory on 16–32 GiB machines.
+fn worker_count(asked: Option<usize>, processors: usize, ram_gib: Option<u64>) -> usize {
     match asked {
         Some(n) => n.clamp(1, 64),
-        None => (processors * 2 / 3).clamp(2, 16),
+        None => default_workers_for(processors, ram_gib),
+    }
+}
+
+/// Installed physical RAM in GiB (rounded down), or `None` if unavailable.
+fn total_ram_gib() -> Option<u64> {
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    let mut mem = MEMORYSTATUSEX {
+        dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
+        // SAFETY: the API requires the remaining fields to be zero-initialized.
+        ..unsafe { std::mem::zeroed() }
+    };
+    // SAFETY: dwLength is initialized to the exact structure size.
+    if unsafe { GlobalMemoryStatusEx(&mut mem) } != 0 && mem.ullTotalPhys > 0 {
+        Some(mem.ullTotalPhys >> 30)
+    } else {
+        None
+    }
+}
+
+/// Default count scaled to CPU threads and capped for the machine's RAM.
+fn default_workers_for(processors: usize, ram_gib: Option<u64>) -> usize {
+    let cpu_target = (processors * 3 / 4).clamp(2, 16);
+    cpu_target.min(memory_cap(ram_gib)).max(2)
+}
+
+/// Maximum simultaneous driver compiles for the installed physical RAM.
+fn memory_cap(ram_gib: Option<u64>) -> usize {
+    match ram_gib {
+        Some(gb) if gb <= 16 => 4,
+        Some(gb) if gb <= 24 => 6,
+        Some(gb) if gb <= 32 => 12,
+        Some(gb) if gb <= 64 => 16,
+        Some(_) => 24,
+        None => 8,
     }
 }
 
@@ -1288,9 +1323,11 @@ fn workers() -> bool {
     static RUNNING: OnceLock<bool> = OnceLock::new();
     *RUNNING.get_or_init(|| {
         let mut running = false;
+        let ram_gib = total_ram_gib();
         let workers = worker_count(
             asked_workers(),
             std::thread::available_parallelism().map_or(2, |n| n.get()),
+            ram_gib,
         );
         let screens = if screens_first() {
             std::env::var("VICTORY_PIPELINE_SCREEN_WORKERS")
@@ -1301,7 +1338,7 @@ fn workers() -> bool {
         } else {
             0
         };
-        tracing::info!(workers, screens, "pipeline workers");
+        tracing::info!(workers, screens, ram_gib = ?ram_gib, "pipeline workers");
         guard_start();
         for i in 0..workers + screens {
             if spawn_worker(i >= workers) {
@@ -1448,11 +1485,14 @@ mod tests {
 
     #[test]
     fn worker_count_follows_the_processors_and_the_switch() {
-        assert_eq!(worker_count(None, 1), 2);
-        assert_eq!(worker_count(None, 24), 16);
-        assert_eq!(worker_count(None, 64), 16);
-        assert_eq!(worker_count(Some(0), 24), 1);
-        assert_eq!(worker_count(Some(20), 24), 20);
+        assert_eq!(worker_count(None, 1, Some(32)), 2);
+        assert_eq!(worker_count(None, 12, Some(32)), 9);
+        assert_eq!(worker_count(None, 12, Some(16)), 4);
+        assert_eq!(worker_count(None, 12, None), 8);
+        assert_eq!(worker_count(None, 24, Some(64)), 16);
+        assert_eq!(worker_count(None, 64, Some(128)), 16);
+        assert_eq!(worker_count(Some(0), 24, Some(16)), 1);
+        assert_eq!(worker_count(Some(20), 24, Some(16)), 20);
     }
 
     /// A first use queues the pipeline and, within the budget, gets the
