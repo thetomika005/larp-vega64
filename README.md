@@ -71,6 +71,14 @@ This is a Rust workspace. Use the repository-pinned **Rust 1.98.1** toolchain (`
 
 A successful build has **not** yet been established for this port. Build errors and missing platform prerequisites should be reported with the Rust toolchain version and full error output.
 
+To identify the exact game executable before using any version-specific hook, run the built PE inspector:
+
+```powershell
+.\target\release\victory.exe inspect "C:\path\to\game_scarlett_master.exe"
+```
+
+The output includes the executable's BLAKE3 digest. Compare the full digest, not just the displayed game version, before enabling a build-specific hook.
+
 ## Testing and reporting issues
 
 Until target-machine validation is complete, test cautiously:
