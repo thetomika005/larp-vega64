@@ -22,7 +22,7 @@ Status: two source-level performance ports and one Windows path-compatibility po
 - CPU scheduling / worker-count and priority fixes that do not assume RDNA hardware.
 - Bounded parallel shader compilation and RAM-aware worker sizing. The first two bounded-worker ports are now in the branch: build-time DXC uses up to four workers by default (`VICTORY_DXC_JOBS` overrides it), and runtime pipeline workers are sized from logical CPUs plus installed physical RAM.
 - Host-memory leak and periodic-stutter fixes.
-- Hot drawn-pipeline residency, but only after checking Windows 10 APIs, cache format, commit-headroom behavior and memory footprint.
+- Hot drawn-pipeline residency: source review found that this fork already records title-created pipeline keys (`known-pipelines.bin` / `known-shaders.bin`), maintains an early-pipeline list, and uses the native D3D12 pipeline library. LarpCity's additional in-memory retention of only draw-used graphics PSOs is not a direct missing feature; evaluate it only if measurements show a remaining first-use stutter problem and after reviewing the existing cache lifecycle. Do not duplicate or replace the current cache blindly.
 - AMD-specific crash guards only where the triggering compiler/runtime behavior is demonstrated on Vega / the installed Windows driver.
 
 ## Exclude unless separately proven on Vega
