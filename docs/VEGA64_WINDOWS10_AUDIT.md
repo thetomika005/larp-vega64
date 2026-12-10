@@ -70,4 +70,4 @@ The first safe deliverable is a compatibility-focused port, not a wholesale merg
 
 ### Missing baseline details
 
-The exact Vega 64 board / VRAM variant, AMD driver version, storage type, and exact game build are still needed before tuning or validating.
+Storage type and exact game build are still needed before tuning or validating. AMD Adrenalin 26.12.1 is user-reported; record the full package/build string with the benchmark baseline.
