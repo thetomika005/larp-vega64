@@ -1,0 +1,46 @@
+name: Windows build
+
+on:
+  push:
+    branches:
+      - main
+      - vega64/win10-compat-audit
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-msvc:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@1.98.1
+        with:
+          targets: x86_64-pc-windows-msvc
+          components: rustfmt, clippy
+
+      - name: Verify DirectX Shader Compiler
+        shell: pwsh
+        run: |
+          $kits = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
+          $dxc = Get-ChildItem -Path $kits -Filter dxc.exe -Recurse -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match "\\x64\\dxc\.exe$" } |
+            Sort-Object FullName |
+            Select-Object -Last 1
+          if (-not $dxc) {
+            throw "dxc.exe was not found in the installed Windows SDK. Install the Windows 10/11 SDK with DirectX shader compiler tools."
+          }
+          "DXC=$($dxc.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          & $dxc.FullName --version
+
+      - name: Build release runtime
+        run: cargo build --locked --release -p victory
+
+      - name: Compile workspace tests
+        run: cargo test --locked --workspace --no-run
