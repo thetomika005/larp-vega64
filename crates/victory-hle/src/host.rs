@@ -10,7 +10,7 @@ use victory_pe::ImportSymbol;
 /// overridden in `modules`, which always wins over the host.
 #[derive(Debug, Clone)]
 pub struct HostPolicy {
-    /// Lower-case patterns; a trailing `*` matches a prefix.
+    /// Lower-case patterns; a trailing '*' matches a prefix.
     pub allow: Vec<String>,
 }
 
@@ -44,6 +44,10 @@ impl Default for HostPolicy {
             "ole32.dll",
             "advapi32.dll",
             "iphlpapi.dll",
+            // DXGI factory enumeration is a host Windows API; the runtime's
+            // D3D12 device and resource interfaces remain implemented by
+            // victory-gpu rather than passed through.
+            "dxgi.dll",
             // The title's crash handler writes minidumps with it (loaded by name).
             "dbghelp.dll",
             // Same APIs as the console's (XAudio2 ordinal 1 is XAudio2Create
@@ -252,5 +256,25 @@ mod imp {
 mod imp {
     pub(super) fn resolve(_dll: &str, _symbol: &victory_pe::ImportSymbol) -> Option<usize> {
         None
+    }
+}
+
+#[cfg(test)]
+mod policy_tests {
+    use super::HostPolicy;
+
+    #[test]
+    fn dxgi_factory_apis_are_allowed_from_the_system_host() {
+        let policy = HostPolicy::default();
+        assert!(policy.allows("dxgi.dll"));
+        assert!(policy.allows("DXGI.DLL"));
+        // The console D3D12 entry points remain HLE-only.
+        assert!(!policy.allows("d3d12_xs.dll"));
+    }
+
+    #[test]
+    fn unknown_dlls_are_not_passed_through() {
+        assert!(!HostPolicy::default().allows("xboxbvhbuilder.dll"));
+        assert!(!HostPolicy::default().allows("libhttpclient.gdk.dll"));
     }
 }
