@@ -33,7 +33,8 @@ Status: two source-level performance ports and one Windows path-compatibility po
 
 ## Validation checklist
 
-- [x] Record GPU board, VRAM, CPU, system RAM, OS, reported driver version and game build 1.0.2.1.
+- [x] Record GPU board, VRAM, CPU, system RAM, OS and reported driver version.
+- [ ] Confirm the exact game executable version and BLAKE3 fingerprint; the user described it as the first build, but the precise version remains unverified.
 - [ ] Build the existing `victory` workspace with the pinned Rust toolchain on Windows 10 22H2.
 - [ ] Run existing unit/integration tests before changing runtime behavior.
 - [ ] Establish a repeatable baseline: same scene, resolution, render scale, settings and capture duration.
@@ -67,11 +68,12 @@ The first safe deliverable is a compatibility-focused port, not a wholesale merg
 - `apps/victory/build.rs`: replacement HLSL files now compile through a bounded worker pool, largest sources first. Default ceiling: four DXC processes; `VICTORY_DXC_JOBS` can set 1–16.
 - `crates/victory-gpu/src/pipeline/make.rs`: default D3D12 pipeline workers now use three quarters of logical processors, capped by installed RAM. On a 12-logical-processor / 32-GiB AMD machine this resolves to 8 workers (conservative AMD ceiling); on 16 GiB it caps at 4. The eight-worker ceiling follows LarpCity's AMD test policy, not a Vega 64 benchmark. If Windows cannot report physical RAM, it conservatively caps at 8. Explicit `VICTORY_PIPELINE_WORKERS` remains an override.
 - `crates/victory-core/src/policy.rs`: missing-path canonicalization now walks Windows path components, correctly resolving non-existent tails containing `.` or `..`; regression tests cover outside-repo acceptance and paths that resolve back inside the repository.
+- `crates/victory-gpu/src/resource.rs`: placed-texture filler-duplicate diagnostics (`PLACED_RAW` / `PLACED_TWINS`) are now compiled and populated only with the `diagnostics` feature, avoiding an unbounded diagnostic `BTreeSet` in normal release builds. This is a source-level memory-growth fix; it has not been built or measured on Vega 64.
 - These are source ports only. The connected GitHub workflow has no existing CI configuration, and no Windows build, tests, game launch, or Vega 64 benchmark has been run from this session.
 
 ### Missing baseline details
 
-Storage type is still needed before tuning or validating. The user has now identified the game build as **1.0.2.1**. LarpCity's current source documents build-specific hooks for a binary with BLAKE3 `b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93`; this is a useful cross-check, not proof that the user's local executable matches. Before any version-specific hook or byte patch is enabled, hash the exact local game executable and require an exact match. AMD Adrenalin 26.12.1 is user-reported; record the full package/build string with the benchmark baseline.
+Storage type is still needed before tuning or validating. The user described the game as the **first build**, but its exact version is not yet confirmed. LarpCity's source documents build-specific hooks for a binary with BLAKE3 `b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93`; this is a useful cross-check, not proof that the user's local executable matches. Before any version-specific hook or byte patch is enabled, hash the exact local game executable and require an exact match. AMD Adrenalin 26.12.1 is user-reported; record the full package/build string with the benchmark baseline.
 
 
 ### Game-build-specific source findings
