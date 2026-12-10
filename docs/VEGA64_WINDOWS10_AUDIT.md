@@ -56,7 +56,7 @@ The first safe deliverable is a compatibility-focused port, not a wholesale merg
 
 ### Implications for this machine
 
-- The Ryzen 5 5600X has 12 logical processors. The RAM-aware port currently selects 9 pipeline workers on this 12-thread / 32-GB machine. This is a conservative source-level starting point, not a Vega benchmark; reduce with `VICTORY_PIPELINE_WORKERS` if memory pressure or frame pacing worsens.
+- The Ryzen 5 5600X has 12 logical processors. The RAM-aware port currently selects 8 pipeline workers on this 12-thread / 32-GB AMD machine. It keeps the LarpCity AMD test build's conservative eight-worker ceiling until Vega is validated; reduce with `VICTORY_PIPELINE_WORKERS` if memory pressure or frame pacing worsens.
 - 32 GB is the minimum RAM class stated by the RX 580 fork's notes, which reported 20–23 GB game use on its test machine. Keep the Windows page file enabled and system-managed on an SSD; close memory-heavy applications during testing.
 - Do **not** enable LarpCity's `LARP_KEEP_GRAPHICS_PIPELINES` equivalent that retains all warmed graphics PSOs: LarpCity documents that mode as 64 GB+ RAM only.
 - VIctory already tracks draw-requested pipeline keys in its early-pipeline list and uses the native D3D12 pipeline library. LarpCity's additional in-memory retention of drawn PSOs, with a Windows commit-headroom guard, is a separate feature and remains a candidate for a careful port; do not retain every warmed PSO on this 32 GB machine.
@@ -65,7 +65,7 @@ The first safe deliverable is a compatibility-focused port, not a wholesale merg
 ### Porting progress (not yet built or runtime-tested)
 
 - `apps/victory/build.rs`: replacement HLSL files now compile through a bounded worker pool, largest sources first. Default ceiling: four DXC processes; `VICTORY_DXC_JOBS` can set 1–16.
-- `crates/victory-gpu/src/pipeline/make.rs`: default D3D12 pipeline workers now use three quarters of logical processors, capped by installed RAM. On a 12-logical-processor / 32-GiB machine this resolves to 9 workers (the LarpCity measured policy); on 16 GiB it caps at 4. If Windows cannot report physical RAM, it conservatively caps at 8. Explicit `VICTORY_PIPELINE_WORKERS` remains an override.
+- `crates/victory-gpu/src/pipeline/make.rs`: default D3D12 pipeline workers now use three quarters of logical processors, capped by installed RAM. On a 12-logical-processor / 32-GiB AMD machine this resolves to 8 workers (conservative AMD ceiling); on 16 GiB it caps at 4. The eight-worker ceiling follows LarpCity's AMD test policy, not a Vega 64 benchmark. If Windows cannot report physical RAM, it conservatively caps at 8. Explicit `VICTORY_PIPELINE_WORKERS` remains an override.
 - `crates/victory-core/src/policy.rs`: missing-path canonicalization now walks Windows path components, correctly resolving non-existent tails containing `.` or `..`; regression tests cover outside-repo acceptance and paths that resolve back inside the repository.
 - These are source ports only. The connected GitHub workflow has no existing CI configuration, and no Windows build, tests, game launch, or Vega 64 benchmark has been run from this session.
 
