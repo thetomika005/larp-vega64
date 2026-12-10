@@ -34,6 +34,8 @@ The active development branch is `vega64/win10-compat-audit`. The `main` branch 
 - **Bounded parallel shader compilation:** DXC replacement shaders are compiled by a bounded worker pool instead of sequentially. The default is four workers; `VICTORY_DXC_JOBS` can override it.
 - **RAM-aware pipeline worker sizing:** the runtime pipeline worker count considers logical processors and installed physical memory. The target profile currently resolves to eight workers, subject to runtime confirmation. `VICTORY_PIPELINE_WORKERS` remains an override.
 - **Windows path canonicalization:** missing-path resolution now handles `.` and `..` components in non-existent path tails.
+- **Release-build memory hygiene:** unbounded placed-texture filler diagnostics are now compiled only when the `diagnostics` feature is enabled.
+- **Windows CI:** a pinned Rust 1.98.1 MSVC workflow builds the release runtime and compiles workspace tests on Windows Server 2022.
 - **Hardware and compatibility audit:** records the target machine, donor changes considered, and changes deliberately excluded.
 
 These are source-level ports, **not claims of measured FPS improvement**. A Windows build, runtime test and Vega 64 validation are still required.
@@ -49,7 +51,7 @@ See [the Vega 64 / Windows 10 audit](docs/VEGA64_WINDOWS10_AUDIT.md) for the det
 
 ## Building from source
 
-This is a Rust workspace. Use a recent Rust toolchain compatible with the workspace's declared **Rust 1.88** minimum, and build on Windows for the Windows target.
+This is a Rust workspace. Use the repository-pinned **Rust 1.98.1** toolchain (`rust-toolchain.toml`) and build on Windows for the MSVC target. The workspace declares Rust 1.88 as its minimum, but the pinned toolchain is the reproducible development baseline.
 
 1. Install Rust using [rustup](https://rustup.rs/).
 2. Install the Visual Studio C++ Build Tools and Windows SDK required by the Windows dependencies.
