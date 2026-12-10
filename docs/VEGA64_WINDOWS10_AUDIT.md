@@ -20,7 +20,7 @@ Status: initial source audit only. No Vega 64 hardware validation has been perfo
 ## Candidate LarpCity ports to evaluate
 
 - CPU scheduling / worker-count and priority fixes that do not assume RDNA hardware.
-- Bounded parallel shader compilation and RAM-aware worker sizing.
+- Bounded parallel shader compilation and RAM-aware worker sizing. The first two bounded-worker ports are now in the branch: build-time DXC uses up to four workers by default (`VICTORY_DXC_JOBS` overrides it), and runtime pipeline workers are sized from logical CPUs plus installed physical RAM.
 - Host-memory leak and periodic-stutter fixes.
 - Hot drawn-pipeline residency, but only after checking Windows 10 APIs, cache format, commit-headroom behavior and memory footprint.
 - AMD-specific crash guards only where the triggering compiler/runtime behavior is demonstrated on Vega / the installed Windows driver.
@@ -61,6 +61,12 @@ The first safe deliverable is a compatibility-focused port, not a wholesale merg
 - Do **not** enable LarpCity's `LARP_KEEP_GRAPHICS_PIPELINES` equivalent that retains all warmed graphics PSOs: LarpCity documents that mode as 64 GB+ RAM only.
 - LarpCity's `drawn-pipelines.txt` retention is the more plausible candidate for a 32 GB machine because it retains only pipelines actually used in prior runs and has a Windows commit-headroom guard. It is still a porting candidate, not a feature already present or validated here.
 - Use the existing memory watchdog during initial Vega testing. Do not raise its 27 GB process limit based on system RAM alone.
+
+### Porting progress (not yet built or runtime-tested)
+
+- `apps/victory/build.rs`: replacement HLSL files now compile through a bounded worker pool, largest sources first. Default ceiling: four DXC processes; `VICTORY_DXC_JOBS` can set 1–16.
+- `crates/victory-gpu/src/pipeline/make.rs`: default D3D12 pipeline workers now use three quarters of logical processors, capped by installed RAM. On a 12-logical-processor / 32-GiB machine this resolves to 9 workers (the LarpCity measured policy); on 16 GiB it caps at 4. If Windows cannot report physical RAM, it conservatively caps at 8. Explicit `VICTORY_PIPELINE_WORKERS` remains an override.
+- These are source ports only. The connected GitHub workflow has no existing CI configuration, and no Windows build, tests, game launch, or Vega 64 benchmark has been run from this session.
 
 ### Missing baseline details
 
