@@ -51,7 +51,7 @@ The first safe deliverable is a compatibility-focused port, not a wholesale merg
 - CPU: AMD Ryzen 5 5600X (6 cores / 12 threads)
 - RAM: 32 GB
 - OS: Windows 10 22H2
-- GPU: Radeon RX Vega 64 (GCN 5)
+- GPU: Sapphire NITRO Radeon RX Vega 64 (GCN 5; commonly 8 GB HBM2 — confirm exact board/VRAM in GPU-Z)
 
 ### Implications for this machine
 
