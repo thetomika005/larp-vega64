@@ -1301,8 +1301,10 @@ fn total_ram_gib() -> Option<u64> {
 }
 
 /// Default count scaled to CPU threads and capped for the machine's RAM.
+/// Keep the default at eight or fewer: the LarpCity AMD test build uses this
+/// ceiling for compiler stability, and Vega 64 has not been validated above it.
 fn default_workers_for(processors: usize, ram_gib: Option<u64>) -> usize {
-    let cpu_target = (processors * 3 / 4).clamp(2, 16);
+    let cpu_target = (processors * 3 / 4).clamp(2, 8);
     cpu_target.min(memory_cap(ram_gib)).max(2)
 }
 
@@ -1486,11 +1488,11 @@ mod tests {
     #[test]
     fn worker_count_follows_the_processors_and_the_switch() {
         assert_eq!(worker_count(None, 1, Some(32)), 2);
-        assert_eq!(worker_count(None, 12, Some(32)), 9);
+        assert_eq!(worker_count(None, 12, Some(32)), 8);
         assert_eq!(worker_count(None, 12, Some(16)), 4);
         assert_eq!(worker_count(None, 12, None), 8);
-        assert_eq!(worker_count(None, 24, Some(64)), 16);
-        assert_eq!(worker_count(None, 64, Some(128)), 16);
+        assert_eq!(worker_count(None, 24, Some(64)), 8);
+        assert_eq!(worker_count(None, 64, Some(128)), 8);
         assert_eq!(worker_count(Some(0), 24, Some(16)), 1);
         assert_eq!(worker_count(Some(20), 24, Some(16)), 20);
     }
