@@ -35,8 +35,8 @@ Status: two source-level performance ports and one Windows path-compatibility po
 
 - [x] Record GPU board, VRAM, CPU, system RAM, OS and reported driver version.
 - [ ] Confirm the exact game executable version and BLAKE3 fingerprint; the user described it as the first build, but the precise version remains unverified.
-- [ ] Build the existing `victory` workspace with the pinned Rust toolchain on Windows 10 22H2.
-- [ ] Run existing unit/integration tests before changing runtime behavior.
+- [ ] Obtain a successful Windows MSVC CI release build using the pinned Rust 1.98.1 toolchain.
+- [ ] Compile workspace tests in CI and run the relevant tests on the target Windows 10 machine.
 - [ ] Establish a repeatable baseline: same scene, resolution, render scale, settings and capture duration.
 - [ ] Test one change at a time; compare median FPS, p95/p99 frame time, shader compile time, host RAM, VRAM and driver-reset events.
 - [ ] Verify shader/pipeline caches survive restart and are invalidated safely on driver/runtime changes.
@@ -68,8 +68,9 @@ The first safe deliverable is a compatibility-focused port, not a wholesale merg
 - `apps/victory/build.rs`: replacement HLSL files now compile through a bounded worker pool, largest sources first. Default ceiling: four DXC processes; `VICTORY_DXC_JOBS` can set 1–16.
 - `crates/victory-gpu/src/pipeline/make.rs`: default D3D12 pipeline workers now use three quarters of logical processors, capped by installed RAM. On a 12-logical-processor / 32-GiB AMD machine this resolves to 8 workers (conservative AMD ceiling); on 16 GiB it caps at 4. The eight-worker ceiling follows LarpCity's AMD test policy, not a Vega 64 benchmark. If Windows cannot report physical RAM, it conservatively caps at 8. Explicit `VICTORY_PIPELINE_WORKERS` remains an override.
 - `crates/victory-core/src/policy.rs`: missing-path canonicalization now walks Windows path components, correctly resolving non-existent tails containing `.` or `..`; regression tests cover outside-repo acceptance and paths that resolve back inside the repository.
+- `crates/victory-gpu/src/resource.rs`: `PLACED_RAW` / `PLACED_TWINS` are now diagnostics-only, preventing release builds from accumulating an unused filler-tracking set over long sessions.
 - `crates/victory-gpu/src/resource.rs`: placed-texture filler-duplicate diagnostics (`PLACED_RAW` / `PLACED_TWINS`) are now compiled and populated only with the `diagnostics` feature, avoiding an unbounded diagnostic `BTreeSet` in normal release builds. This is a source-level memory-growth fix; it has not been built or measured on Vega 64.
-- These are source ports only. The connected GitHub workflow has no existing CI configuration, and no Windows build, tests, game launch, or Vega 64 benchmark has been run from this session.
+- These are source ports only. A Windows MSVC GitHub Actions workflow has been added to build the release runtime and compile workspace tests. Its first run is pending/in progress; no successful build, test run, game launch, or Vega 64 benchmark has yet been confirmed.
 
 ### Missing baseline details
 
