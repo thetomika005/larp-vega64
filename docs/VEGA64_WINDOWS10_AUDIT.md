@@ -33,7 +33,7 @@ Status: two source-level performance ports and one Windows path-compatibility po
 
 ## Validation checklist
 
-- [x] Record GPU board, VRAM, CPU, system RAM, OS and reported driver version; exact game build remains to be confirmed.
+- [x] Record GPU board, VRAM, CPU, system RAM, OS, reported driver version and game build 1.0.2.1.
 - [ ] Build the existing `victory` workspace with the pinned Rust toolchain on Windows 10 22H2.
 - [ ] Run existing unit/integration tests before changing runtime behavior.
 - [ ] Establish a repeatable baseline: same scene, resolution, render scale, settings and capture duration.
@@ -71,4 +71,12 @@ The first safe deliverable is a compatibility-focused port, not a wholesale merg
 
 ### Missing baseline details
 
-Storage type and exact game build are still needed before tuning or validating. AMD Adrenalin 26.12.1 is user-reported; record the full package/build string with the benchmark baseline.
+Storage type is still needed before tuning or validating. The user has now identified the game build as **1.0.2.1**. LarpCity's current source documents build-specific hooks for a binary with BLAKE3 `b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93`; this is a useful cross-check, not proof that the user's local executable matches. Before any version-specific hook or byte patch is enabled, hash the exact local game executable and require an exact match. AMD Adrenalin 26.12.1 is user-reported; record the full package/build string with the benchmark baseline.
+
+
+### Game-build-specific source findings
+
+- LarpCity's source documents the 1.0.2.1 executable fingerprint as BLAKE3 `b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93` and includes build-gated hook metadata for that fingerprint.
+- Its `LARP_OPT_FENCE_WAIT` hook is documented at RVA `+0x4FB0AD0`; its `LARP_TITLE_WATCHDOG=0` option also applies only to 1.0.2.1. These are candidates for source review, not yet ported or enabled in this fork.
+- The version label alone is insufficient to safely apply either hook. Verify the exact executable hash and inspect the target fork's hook installation, calling convention, and fallback behavior before porting. No executable patch has been applied.
+- LarpCity's drawn-pipeline residency records only graphics PSOs actually used, then retains that subset from the second launch, with a 4 GiB Windows commit-headroom floor. It is not the same as retaining all warmed PSOs (which remains inappropriate for this 32 GB system). The feature requires coordinated changes to pipeline creation, persistence, startup preload and cache invalidation; it is not a one-line transplant and remains under source review.
