@@ -74,7 +74,7 @@ The first safe deliverable is a compatibility-focused port, not a wholesale merg
 
 ### Missing baseline details
 
-Storage type is still needed before tuning or validating. The user described the game as the **first build**, but its exact version is not yet confirmed. LarpCity's source documents build-specific hooks for a binary with BLAKE3 `b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93`; this is a useful cross-check, not proof that the user's local executable matches. Before any version-specific hook or byte patch is enabled, hash the exact local game executable and require an exact match. AMD Adrenalin 26.12.1 is user-reported; record the full package/build string with the benchmark baseline.
+Storage type is still needed before tuning or validating. The user described the game as the **first build**, but its exact version is not yet confirmed. LarpCity's source documents build-specific hooks for a binary with BLAKE3 `b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93`; this is a useful cross-check, not proof that the user's local executable matches. Before any version-specific hook or byte patch is enabled, run `target\\release\\victory.exe inspect <path-to-exe>` and require an exact match of the full printed BLAKE3 digest. AMD Adrenalin 26.12.1 is user-reported; record the full package/build string with the benchmark baseline.
 
 
 ### Game-build-specific source findings
