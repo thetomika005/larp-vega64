@@ -6,7 +6,7 @@ Status: initial source audit only. No Vega 64 hardware validation has been perfo
 
 - GPU: AMD Radeon RX Vega 64 (GCN 5 / Vega, not RDNA)
 - OS: Windows 10 22H2, x64
-- Expected VRAM: 8 GB (verify the actual card variant)
+- VRAM: 8 GB HBM2 (user-confirmed)
 - Baseline runtime: this repository's Simo/VIctory-derived source
 
 ## Guardrails
@@ -51,7 +51,7 @@ The first safe deliverable is a compatibility-focused port, not a wholesale merg
 - CPU: AMD Ryzen 5 5600X (6 cores / 12 threads)
 - RAM: 32 GB
 - OS: Windows 10 22H2
-- GPU: Sapphire NITRO Radeon RX Vega 64 (GCN 5; commonly 8 GB HBM2 — confirm exact board/VRAM in GPU-Z)
+- GPU: Sapphire NITRO Radeon RX Vega 64 (GCN 5; 8 GB HBM2 (user-confirmed))
 - AMD graphics driver: Adrenalin Edition 26.12.1 (user-reported; not independently verified)
 
 ### Implications for this machine
