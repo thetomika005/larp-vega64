@@ -33,7 +33,7 @@ Status: initial source audit only. No Vega 64 hardware validation has been perfo
 
 ## Validation checklist
 
-- [ ] Record exact Vega 64 board model, VRAM, CPU, system RAM, driver version and game build.
+- [x] Record exact GPU board family, CPU, system RAM, OS and reported driver version; exact VRAM capacity and game build remain to be confirmed.
 - [ ] Build the existing `victory` workspace with the pinned Rust toolchain on Windows 10 22H2.
 - [ ] Run existing unit/integration tests before changing runtime behavior.
 - [ ] Establish a repeatable baseline: same scene, resolution, render scale, settings and capture duration.
@@ -52,6 +52,7 @@ The first safe deliverable is a compatibility-focused port, not a wholesale merg
 - RAM: 32 GB
 - OS: Windows 10 22H2
 - GPU: Sapphire NITRO Radeon RX Vega 64 (GCN 5; commonly 8 GB HBM2 — confirm exact board/VRAM in GPU-Z)
+- AMD graphics driver: Adrenalin Edition 26.12.1 (user-reported; not independently verified)
 
 ### Implications for this machine
 
