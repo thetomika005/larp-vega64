@@ -1,159 +1,100 @@
-# Old Wolf: GTA VI on PC with an old GPU (RX 580)
+# Larp Vega64 — Windows 10 port
 
-**Old Wolf** is a free Windows launcher that runs your own copy of the Xbox Series version of GTA VI on a PC, tuned for older graphics cards like the **AMD Radeon RX 580 8 GB**. You click **Play**, it starts the game with the right settings.
+A hardware-targeted fork of the VIctory-based Xbox Series runtime, focused on adapting the project for an **AMD Radeon RX Vega 64 (8 GB HBM2)** on **Windows 10 22H2**.
 
-It is built on **Simo's fork of [VIctory](https://github.com/Marvisak/VIctory)**, the Xbox Series runtime by Marvisak and contributors.
+This repository is a work in progress. It combines the existing Victory runtime with carefully selected, architecture-neutral optimizations from [LarpCity](https://github.com/larpcity/larp), while keeping the RX Vega 64's **GCN 5** architecture in mind.
 
 > [!WARNING]
-> **Experimental.** Expect low fps (about 10-18), slow first minutes, missing textures and possible GPU freezes. **Save your work before you play.**
+> **Experimental and not yet validated on the target GPU.** The current port has not been built and runtime-tested on the target Windows 10 / Vega 64 machine. Do not treat the changes in this branch as a tested performance release. GPU hangs, driver resets, missing textures, out-of-memory failures and system instability are possible with this class of workload. Save your work before testing.
 
 > [!IMPORTANT]
-> **No game files are included and none ever will be.** You need your own legally owned copy of the game files.
+> **No game files are included.** You must provide your own legally obtained game files. This project does not distribute game executables, game assets, shader caches or proprietary runtime components.
 
----
+## Target machine
 
-## 1. What you need
+The current development profile is:
 
-| | |
+| Component | Target |
 |---|---|
-| **Game files** | Your own copy of the Xbox Series game folder. It must contain `game_scarlett_master.exe`. |
-| **Windows** | Windows 10 or 11, 64-bit |
-| **RAM** | **32 GB.** The game uses 20-23 GB. 16 GB is not enough. |
-| **Page file** | **On, on an SSD.** The game commits about 32 GB, so RAM + page file should be at least 40 GB: leave it on *System managed*, or with 16-24 GB RAM set a fixed page file of 24 GB or more. Too small a page file closes the game with an out-of-memory error. The launcher checks it. |
-| **Graphics card** | Tested on AMD Radeon RX 580 8 GB only. Other DirectX 12 cards may work, nothing promised. Keep your GPU driver up to date. |
-| **Disk space** | About 2 GB free on the C: drive (shader cache + saves) |
-| **.NET 8 Desktop Runtime** | Free from Microsoft, see step 2 |
+| GPU | Sapphire NITRO Radeon RX Vega 64, 8 GB HBM2 (GCN 5) |
+| CPU | AMD Ryzen 5 5600X (6 cores / 12 threads) |
+| RAM | 32 GB |
+| OS | Windows 10 22H2, 64-bit |
+| Graphics driver | AMD Adrenalin 26.12.1 (reported target-machine version) |
+| Game executable | Original / first build — exact executable identity still to be confirmed |
 
----
+The target GPU is **not** an RX 580 and is **not** an RDNA GPU. Optimizations written specifically for RDNA 2/3/4 are not assumed to work on Vega 64.
 
-## 2. Install, step by step
+## Project status
 
-**Step 1: Download Old Wolf**
+The active development branch is `vega64/win10-compat-audit`. The `main` branch is kept separate while the port is being audited.
 
-Go to **[Releases](https://github.com/bymsec/victory-rx580/releases)**, take the newest version at the top and download `OldWolf-rx580-simo.zip` (under *Assets*).
+### Ported so far
 
-**Step 2: Install .NET 8 Desktop Runtime** (once)
+- **Bounded parallel shader compilation:** DXC replacement shaders are compiled by a bounded worker pool instead of sequentially. The default is four workers; `VICTORY_DXC_JOBS` can override it.
+- **RAM-aware pipeline worker sizing:** the runtime pipeline worker count considers logical processors and installed physical memory. The target profile currently resolves to eight workers, subject to runtime confirmation. `VICTORY_PIPELINE_WORKERS` remains an override.
+- **Windows path canonicalization:** missing-path resolution now handles `.` and `..` components in non-existent path tails.
+- **Hardware and compatibility audit:** records the target machine, donor changes considered, and changes deliberately excluded.
 
-Open [dotnet.microsoft.com/download/dotnet/8.0](https://dotnet.microsoft.com/download/dotnet/8.0). In the **.NET Desktop Runtime** row, click **x64** under *Windows*, then run the installer. Skip this if you already have it: Old Wolf tells you if it is missing.
+These are source-level ports, **not claims of measured FPS improvement**. A Windows build, runtime test and Vega 64 validation are still required.
 
-**Step 3: Unzip**
+### Not ported / deliberately excluded
 
-Right-click the zip, choose **Extract All...**, pick a normal folder like `C:\Games\OldWolf`.
-Do **not** run it from inside the zip, and do not put it in `Program Files`.
+- RDNA-specific shader scalarization and other RDNA 2/3/4-only workarounds: not applicable to Vega 64 without separate evidence.
+- LarpCity's retain-all-graphics-pipelines mode: its documented 64 GB+ memory recommendation makes it unsuitable as a default on this 32 GB machine.
+- Game-executable byte patches and version-specific hooks: deferred until the exact game executable build can be identified and its expected bytes verified.
+- Any optimization whose compatibility with GCN 5 and the installed driver has not been established.
 
-**Step 4: Start `OldWolf.exe`**
+See [the Vega 64 / Windows 10 audit](docs/VEGA64_WINDOWS10_AUDIT.md) for the detailed porting rationale and current validation gaps.
 
-Double-click `OldWolf.exe` in the folder you extracted.
-- If Windows shows **"Windows protected your PC"**, click **More info**, then **Run anyway**. The launcher is not signed, that is why.
-- Do **not** use *Run as administrator*.
+## Building from source
 
-**Step 5: Pick your game folder**
+This is a Rust workspace. Use a recent Rust toolchain compatible with the workspace's declared **Rust 1.88** minimum, and build on Windows for the Windows target.
 
-Click **Select** (in the Advanced view: **Browse**) and choose the folder that has `game_scarlett_master.exe` in it. You should see **"Game files verified"**. The button then says **Change**, in case you want to pick another folder later.
+1. Install Rust using [rustup](https://rustup.rs/).
+2. Install the Visual Studio C++ Build Tools and Windows SDK required by the Windows dependencies.
+3. Clone this repository and check out the development branch:
 
-**Step 6: Click Prepare** (only the first time)
+   ```powershell
+   git clone https://github.com/thetomika005/larp-vega64.git
+   cd larp-vega64
+   git checkout vega64/win10-compat-audit
+   ```
 
-This translates the game's shaders for your PC. It takes a while (step 1 alone was about 6.5 minutes on our PC) and runs at low priority. Wait until both steps are done.
+4. Build the runtime:
 
-**Step 7: Click Play**
+   ```powershell
+   cargo build --release -p victory
+   ```
 
-The game window opens. The first start takes longer than later ones.
+A successful build has **not** yet been established for this port. Build errors and missing platform prerequisites should be reported with the Rust toolchain version and full error output.
 
-> [!NOTE]
-> **The first 10-20 minutes are slow** (around 3 fps, hair or objects can be missing). The game is still building graphics pipelines. It gets better and stays better on the next starts.
+## Testing and reporting issues
 
----
+Until target-machine validation is complete, test cautiously:
 
-## 3. In the game: the mod menu
+- Keep important work saved and close memory-intensive applications.
+- Leave the Windows page file enabled; system-managed sizing is a reasonable starting point.
+- Monitor system RAM, committed memory, GPU memory and driver stability during testing.
+- Do not enable undocumented or RDNA-specific tuning switches on Vega 64.
+- Record the exact game executable version, driver package, settings and reproduction steps when reporting a problem.
 
-The mod menu opens with the game. With it you turn effects on/off **while playing** to trade looks for fps.
+When opening an issue, include:
+- CPU, GPU and RAM;
+- Windows version and exact AMD driver version;
+- Rust toolchain version and build command;
+- exact game executable build / hash, if known;
+- logs and the steps that reproduce the problem.
 
-Works with or without a number pad:
+## Credits and upstream projects
 
-| No number pad | Number pad | Does |
-|---|---|---|
-| **0** (top row) or **F8** | **Numpad 0** (or **Insert**) | Show / hide the menu |
-| **Arrow up / down** | **Numpad 8 / 2** | Move up / down |
-| **Arrow left / right** | **Numpad 4 / 6** | Change the value |
-| **Enter** | **Numpad 5** | Select |
-| **Tab** (next) or **Page Up / Page Down** | **Numpad 7 / 9** | Previous / next page |
+- [VIctory](https://github.com/Marvisak/VIctory) and its contributors — the Xbox Series runtime foundation.
+- [bymsec/victory-rx580](https://github.com/bymsec/victory-rx580) — the RX 580-oriented base fork and its practical compatibility work.
+- [LarpCity](https://github.com/larpcity/larp) — the source of selected optimization ideas evaluated for this port.
+- The contributors to the original projects and their dependencies.
 
-**Mouse** (when the game is not holding the mouse; F1 or middle click frees it): click a tab to change the page, click ON/OFF to switch it, left click a value to raise it and right click to lower it, or scroll over a row. Clicks on the menu do not reach the game.
-
-While the menu is open these keys go to the menu, not the game (close it to use the arrows and Enter in the game again).
-
-Do not see it? Click once into the game window and make sure no other mod menu is open. The menu can be switched to Turkish on the Tools page.
-
----
-
-## 4. Launcher settings
-
-**Basic** view (default): set **Quality** to **Balanced** (default) or **Performance** (smaller window, more fps) and press Play. Fine for most people.
-
-**Advanced** view (button at the top) has more options. These apply when the game starts, not while it runs:
-
-| Setting | What it does |
-|---|---|
-| **Sun shadows** | On by default. Off can give a bit more fps outdoors, but the game looks flat. |
-| **Output resolution** | Window size: 1280x720 (default), 1664x936, 1920x1080 |
-| **Upscaler: Title 2/3 (Default)** | The game's own upscaler at 2/3 size. Fastest, use this. |
-| **Upscaler: Title Native (1.0x)** | Full size, sharper, slower |
-| **Upscaler: FSR Quality (0.67x)** | AMD FSR. Always runs at 1920x1080 (the only size the game's FSR accepts). Much slower on an RX 580. |
-| **Memory watchdog** | On by default: closes the game before your RAM runs out, so Windows does not freeze. You can turn it off (a warning asks first), but then the whole PC can freeze and need a hard reset. Only for 32 GB+ RAM with nothing important open. Prepare always keeps it on. |
-
----
-
-## 5. Problems and fixes
-
-| Problem | Fix |
-|---|---|
-| "Windows protected your PC" | **More info** -> **Run anyway** |
-| Asks for .NET / does not open | Install the **.NET 8 Desktop Runtime x64** (step 2) |
-| Game files not verified | In step 5 pick the folder that **directly** contains that file, not its parent |
-| Very low fps at the start, missing hair | Normal for the first 10-20 minutes, see the note in step 7 |
-| Game closes by itself after a while | Old Wolf's memory guard closed it to stop Windows from freezing (above 27 GB used or under 1.5 GB free RAM). Close the browser and other big programs. If you have lots of RAM you can turn the watchdog off in the Advanced view, at your own risk. |
-| Black screen / picture freezes / screen flickers and the game dies | GPU hang (the driver resets). Restart the game. If it happens again and again, reboot the PC. |
-| Freezes in the prison scene of **New Game** | Known problem on RX 580. Save often; loading an existing save skips that scene. |
-| Crash while loading with FSR | Switch the upscaler back to **Title 2/3 (Default)** |
-| Mod menu does not appear | Num Lock on, click into the game window, close any other mod menu |
-
-**Still stuck?** Click **Logs** in the launcher, take the newest `run.log`, and open an [issue](https://github.com/bymsec/victory-rx580/issues) with your GPU, RAM and what happened. This is a hobby project: no promises on fixes.
-
----
-
-## 6. Where your files are / uninstall
-
-Nothing is written into your game folder.
-
-| What | Where |
-|---|---|
-| Saves | `%LOCALAPPDATA%\OldWolf\data-simo` |
-| Shader cache | `%LOCALAPPDATA%\OldWolf\cache-simo` |
-| Launcher settings and logs | `%LOCALAPPDATA%\OldWolf` |
-| Mod menu settings | `%LOCALAPPDATA%\victory-rx580` |
-
-To open these, press **Win + R**, type `%LOCALAPPDATA%` and press Enter.
-**Uninstall:** delete the Old Wolf folder, then `%LOCALAPPDATA%\OldWolf` (this deletes your saves too) and `%LOCALAPPDATA%\victory-rx580`.
-
----
-
-## Credits
-
-- **Simo**: the runtime is Simo's fork of VIctory; the main work is Simo's
-- **[VIctory](https://github.com/Marvisak/VIctory)**: Xbox Series runtime by Marvisak and contributors
-- **[Biskwit/VIctory-reloaded](https://github.com/Biskwit/VIctory-reloaded)**: submit-thread speedups
-- **[ToLIManl/VIctory-Hydra](https://github.com/ToLIManl/VIctory-Hydra)**: quality patch ideas and addresses
-- Skip lists partly from Dathinel/victory-4gb and vix0e0e/VIctory-LITE
-- RX 580 settings, mod menu and the Old Wolf launcher: bymsec
-
-## Linux
-
-Old Wolf is Windows only. For Linux (Proton) there is a community guide: **[LINUX_GUIDE.md](LINUX_GUIDE.md)** (not tested by us).
-
-## For developers
-
-Technical notes, measurements and all `VICTORY_*` switches: **[rx580/NOTES.md](rx580/NOTES.md)**. Build with `cargo build --release -p victory`, run with `rx580/run_rx580.ps1`.
+This repository is an adaptation, not an endorsement by or an official release of those upstream projects.
 
 ## License
 
-**GPL-3.0-or-later**, see [LICENSE](LICENSE). The source of every released `victory.exe` is in this repository (each release names its commit).
+This project is licensed under **GPL-3.0-or-later**. See [LICENSE](LICENSE). Retain the applicable notices and license terms when redistributing modified source or binaries.
