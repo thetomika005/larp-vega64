@@ -44,3 +44,23 @@ Status: initial source audit only. No Vega 64 hardware validation has been perfo
 ## Current conclusion
 
 The first safe deliverable is a compatibility-focused port, not a wholesale merge. The repository's current RX 580 launcher profile and byte patches must be audited separately from architecture-neutral runtime improvements. No performance gain on Vega 64 should be claimed until measured on physical Vega 64 hardware.
+
+
+## Confirmed test-machine profile
+
+- CPU: AMD Ryzen 5 5600X (6 cores / 12 threads)
+- RAM: 32 GB
+- OS: Windows 10 22H2
+- GPU: Radeon RX Vega 64 (GCN 5)
+
+### Implications for this machine
+
+- The Ryzen 5 5600X has 12 logical processors. Start with conservative shader/pipeline worker counts and benchmark; do not copy LarpCity's fixed 9/12 worker policy without checking CPU and memory pressure in this different runtime.
+- 32 GB is the minimum RAM class stated by the RX 580 fork's notes, which reported 20–23 GB game use on its test machine. Keep the Windows page file enabled and system-managed on an SSD; close memory-heavy applications during testing.
+- Do **not** enable LarpCity's `LARP_KEEP_GRAPHICS_PIPELINES` equivalent that retains all warmed graphics PSOs: LarpCity documents that mode as 64 GB+ RAM only.
+- LarpCity's `drawn-pipelines.txt` retention is the more plausible candidate for a 32 GB machine because it retains only pipelines actually used in prior runs and has a Windows commit-headroom guard. It is still a porting candidate, not a feature already present or validated here.
+- Use the existing memory watchdog during initial Vega testing. Do not raise its 27 GB process limit based on system RAM alone.
+
+### Missing baseline details
+
+The exact Vega 64 board / VRAM variant, AMD driver version, storage type, and exact game build are still needed before tuning or validating.
