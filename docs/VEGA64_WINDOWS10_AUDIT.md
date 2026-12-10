@@ -1,6 +1,6 @@
 # Vega 64 / Windows 10 22H2 compatibility audit
 
-Status: two source-level performance ports committed on the audit branch; no Windows build, runtime test, or Vega 64 hardware validation has been performed.
+Status: two source-level performance ports and one Windows path-compatibility port committed on the audit branch; no Windows build, runtime test, or Vega 64 hardware validation has been performed.
 
 ## Target
 
@@ -66,6 +66,7 @@ The first safe deliverable is a compatibility-focused port, not a wholesale merg
 
 - `apps/victory/build.rs`: replacement HLSL files now compile through a bounded worker pool, largest sources first. Default ceiling: four DXC processes; `VICTORY_DXC_JOBS` can set 1–16.
 - `crates/victory-gpu/src/pipeline/make.rs`: default D3D12 pipeline workers now use three quarters of logical processors, capped by installed RAM. On a 12-logical-processor / 32-GiB machine this resolves to 9 workers (the LarpCity measured policy); on 16 GiB it caps at 4. If Windows cannot report physical RAM, it conservatively caps at 8. Explicit `VICTORY_PIPELINE_WORKERS` remains an override.
+- `crates/victory-core/src/policy.rs`: missing-path canonicalization now walks Windows path components, correctly resolving non-existent tails containing `.` or `..`; regression tests cover outside-repo acceptance and paths that resolve back inside the repository.
 - These are source ports only. The connected GitHub workflow has no existing CI configuration, and no Windows build, tests, game launch, or Vega 64 benchmark has been run from this session.
 
 ### Missing baseline details
