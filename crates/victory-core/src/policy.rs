@@ -87,23 +87,24 @@ fn resolve(path: &Path) -> Result<PathBuf, PolicyError> {
                 }
                 return Ok(normalize(&out));
             }
-            Err(source) => match (existing.parent(), existing.file_name()) {
-                (Some(parent), Some(name)) => {
-                    rest.push(name.to_os_string());
-                    existing = parent;
+            Err(source) => {
+                // Work from path components rather than file_name()/parent():
+                // this also handles a missing tail containing "." or ".."
+                // on Windows, where roots and prefixes are distinct components.
+                let mut components = existing.components();
+                match components.next_back() {
+                    Some(c @ (Component::Normal(_) | Component::ParentDir | Component::CurDir)) => {
+                        rest.push(c.as_os_str().to_os_string());
+                        existing = components.as_path();
+                    }
+                    _ => {
+                        return Err(PolicyError::Io {
+                            path: path.to_path_buf(),
+                            source,
+                        });
+                    }
                 }
-                // `file_name()` is None for a trailing `..`; keep it so `normalize` resolves it.
-                (Some(parent), None) if existing.ends_with("..") => {
-                    rest.push("..".into());
-                    existing = parent;
-                }
-                _ => {
-                    return Err(PolicyError::Io {
-                        path: path.to_path_buf(),
-                        source,
-                    });
-                }
-            },
+            }
         }
     }
 }
@@ -168,5 +169,31 @@ mod tests {
         let path = base.join("a").join("..").join("b");
         let resolved = resolve(&path).expect("a `..` in the missing tail must resolve lexically");
         assert_eq!(resolved, resolve(&base.join("b")).unwrap());
+    }
+
+    #[test]
+    fn resolves_parent_dir_in_nonexistent_outside_path() {
+        let path = std::env::temp_dir()
+            .join("victory-policy-nonexistent-a")
+            .join("victory-policy-nonexistent-b")
+            .join("..")
+            .join("cache");
+        assert!(
+            ensure_outside_repo(&path).is_ok(),
+            "expected a non-existing outside path with `..` to be allowed: {path:?}"
+        );
+    }
+
+    #[test]
+    fn rejects_parent_dir_resolving_inside_repo() {
+        let path = compiled_workspace_root()
+            .join("victory-policy-nonexistent-a")
+            .join("victory-policy-nonexistent-b")
+            .join("..")
+            .join("inside");
+        assert!(
+            matches!(ensure_outside_repo(&path), Err(PolicyError::InsideRepo { .. })),
+            "expected a non-existing path resolving inside the repo to be rejected: {path:?}"
+        );
     }
 }
