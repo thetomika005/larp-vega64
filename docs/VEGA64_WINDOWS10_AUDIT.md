@@ -1,6 +1,6 @@
 # Vega 64 / Windows 10 22H2 compatibility audit
 
-Status: initial source audit only. No Vega 64 hardware validation has been performed.
+Status: two source-level performance ports committed on the audit branch; no Windows build, runtime test, or Vega 64 hardware validation has been performed.
 
 ## Target
 
@@ -33,7 +33,7 @@ Status: initial source audit only. No Vega 64 hardware validation has been perfo
 
 ## Validation checklist
 
-- [x] Record exact GPU board family, CPU, system RAM, OS and reported driver version; exact VRAM capacity and game build remain to be confirmed.
+- [x] Record GPU board, VRAM, CPU, system RAM, OS and reported driver version; exact game build remains to be confirmed.
 - [ ] Build the existing `victory` workspace with the pinned Rust toolchain on Windows 10 22H2.
 - [ ] Run existing unit/integration tests before changing runtime behavior.
 - [ ] Establish a repeatable baseline: same scene, resolution, render scale, settings and capture duration.
@@ -51,15 +51,15 @@ The first safe deliverable is a compatibility-focused port, not a wholesale merg
 - CPU: AMD Ryzen 5 5600X (6 cores / 12 threads)
 - RAM: 32 GB
 - OS: Windows 10 22H2
-- GPU: Sapphire NITRO Radeon RX Vega 64 (GCN 5; 8 GB HBM2 (user-confirmed))
+- GPU: Sapphire NITRO Radeon RX Vega 64 (GCN 5, 8 GB HBM2)
 - AMD graphics driver: Adrenalin Edition 26.12.1 (user-reported; not independently verified)
 
 ### Implications for this machine
 
-- The Ryzen 5 5600X has 12 logical processors. Start with conservative shader/pipeline worker counts and benchmark; do not copy LarpCity's fixed 9/12 worker policy without checking CPU and memory pressure in this different runtime.
+- The Ryzen 5 5600X has 12 logical processors. The RAM-aware port currently selects 9 pipeline workers on this 12-thread / 32-GB machine. This is a conservative source-level starting point, not a Vega benchmark; reduce with `VICTORY_PIPELINE_WORKERS` if memory pressure or frame pacing worsens.
 - 32 GB is the minimum RAM class stated by the RX 580 fork's notes, which reported 20–23 GB game use on its test machine. Keep the Windows page file enabled and system-managed on an SSD; close memory-heavy applications during testing.
 - Do **not** enable LarpCity's `LARP_KEEP_GRAPHICS_PIPELINES` equivalent that retains all warmed graphics PSOs: LarpCity documents that mode as 64 GB+ RAM only.
-- LarpCity's `drawn-pipelines.txt` retention is the more plausible candidate for a 32 GB machine because it retains only pipelines actually used in prior runs and has a Windows commit-headroom guard. It is still a porting candidate, not a feature already present or validated here.
+- VIctory already tracks draw-requested pipeline keys in its early-pipeline list and uses the native D3D12 pipeline library. LarpCity's additional in-memory retention of drawn PSOs, with a Windows commit-headroom guard, is a separate feature and remains a candidate for a careful port; do not retain every warmed PSO on this 32 GB machine.
 - Use the existing memory watchdog during initial Vega testing. Do not raise its 27 GB process limit based on system RAM alone.
 
 ### Porting progress (not yet built or runtime-tested)
